@@ -70,6 +70,17 @@
     .img-frame:hover .zoomable-img {
       transform: scale(1.04);
     }
+
+    #lightboxOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: rgba(0, 0, 0, 0.93);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
   </style>
 </head>
 <body class="antialiased">
@@ -399,21 +410,15 @@
     <span>WhatsApp</span>
   </a>
 
-  <!-- Fotoğraf Büyütme (Lightbox) Penceresi -->
-  <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/92 backdrop-blur-sm flex items-center justify-center p-4">
-    <button id="lbClose" type="button" aria-label="Kapat" class="absolute top-5 right-5 w-11 h-11 rounded-full bg-[#15171B] border gold-border text-[#C8A96E] text-2xl flex items-center justify-center hover:bg-[#C8A96E] hover:text-[#0D0E10] transition cursor-pointer">
-      &times;
-    </button>
-    <button id="lbPrev" type="button" aria-label="Önceki" class="absolute left-3 sm:left-6 w-11 h-11 rounded-full bg-[#15171B]/90 border gold-border text-[#C8A96E] text-xl flex items-center justify-center hover:bg-[#C8A96E] hover:text-[#0D0E10] transition cursor-pointer">
-      &#10094;
-    </button>
-    <div class="max-w-5xl max-h-[88vh] flex flex-col items-center">
-      <img id="lbImg" src="" alt="" class="max-h-[80vh] max-w-full w-auto h-auto object-contain rounded-lg border gold-border shadow-2xl" />
-      <p id="lbCaption" class="mt-3 text-xs sm:text-sm text-[#F5F2EB]/85 tracking-wide text-center"></p>
+  <!-- Fotoğraf Büyütme Penceresi -->
+  <div id="lightboxOverlay">
+    <button id="lbCloseBtn" type="button" aria-label="Kapat" style="position:fixed;top:20px;right:20px;z-index:10001;width:44px;height:44px;border-radius:9999px;background:#15171B;border:1px solid rgba(200,169,110,0.45);color:#C8A96E;font-size:24px;cursor:pointer;">&times;</button>
+    <button id="lbPrevBtn" type="button" aria-label="Önceki" style="position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:10001;width:44px;height:44px;border-radius:9999px;background:#15171B;border:1px solid rgba(200,169,110,0.45);color:#C8A96E;font-size:20px;cursor:pointer;">&#10094;</button>
+    <div id="lbContentBox" style="max-width:92vw;max-height:88vh;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+      <img id="lbTargetImg" src="" alt="" style="max-width:90vw;max-height:80vh;width:auto;height:auto;object-fit:contain;border-radius:10px;border:1px solid rgba(200,169,110,0.35);" />
+      <p id="lbTextCaption" style="margin-top:12px;color:#F5F2EB;font-size:13px;text-align:center;"></p>
     </div>
-    <button id="lbNext" type="button" aria-label="Sonraki" class="absolute right-3 sm:right-6 w-11 h-11 rounded-full bg-[#15171B]/90 border gold-border text-[#C8A96E] text-xl flex items-center justify-center hover:bg-[#C8A96E] hover:text-[#0D0E10] transition cursor-pointer">
-      &#10095;
-    </button>
+    <button id="lbNextBtn" type="button" aria-label="Sonraki" style="position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:10001;width:44px;height:44px;border-radius:9999px;background:#15171B;border:1px solid rgba(200,169,110,0.45);color:#C8A96E;font-size:20px;cursor:pointer;">&#10095;</button>
   </div>
 
   <script>
@@ -421,59 +426,62 @@
       const SUPABASE_URL = 'https://xoijanrazcjtfxlsfnfi.supabase.co';
       const SUPABASE_ANON_KEY = 'sb_publishable_ixwzVM-wyCMXY1KqtAyCcg_8htfX52Z';
 
-      // Görsel yüklenmezse kırık ikon yerine temiz koyu zemin bırak
       document.querySelectorAll('img').forEach((img) => {
         img.addEventListener('error', function () {
           this.style.display = 'none';
         });
       });
 
-      // Lightbox (Fotoğraf Büyütme)
       const zoomImages = Array.from(document.querySelectorAll('.zoomable-img'));
-      const lightbox = document.getElementById('lightbox');
-      const lbImg = document.getElementById('lbImg');
-      const lbCaption = document.getElementById('lbCaption');
-      const lbClose = document.getElementById('lbClose');
-      const lbPrev = document.getElementById('lbPrev');
-      const lbNext = document.getElementById('lbNext');
+      const overlay = document.getElementById('lightboxOverlay');
+      const targetImg = document.getElementById('lbTargetImg');
+      const caption = document.getElementById('lbTextCaption');
+      const closeBtn = document.getElementById('lbCloseBtn');
+      const prevBtn = document.getElementById('lbPrevBtn');
+      const nextBtn = document.getElementById('lbNextBtn');
       let currentIndex = 0;
 
-      function openLightbox(index) {
-        if (!zoomImages.length) return;
+      function showImage(index) {
+        if (!zoomImages.length || !overlay || !targetImg) return;
         currentIndex = (index + zoomImages.length) % zoomImages.length;
-        const target = zoomImages[currentIndex];
-        lbImg.src = target.src;
-        lbImg.alt = target.alt || '';
-        lbCaption.textContent = (target.alt || '') + ' (' + (currentIndex + 1) + ' / ' + zoomImages.length + ')';
-        lightbox.classList.remove('hidden');
+        const item = zoomImages[currentIndex];
+        targetImg.src = item.currentSrc || item.src;
+        targetImg.alt = item.alt || '';
+        if (caption) {
+          caption.textContent = (item.alt || 'Görsel') + ' (' + (currentIndex + 1) + ' / ' + zoomImages.length + ')';
+        }
+        overlay.style.display = 'flex';
       }
 
-      function closeLightbox() {
-        lightbox.classList.add('hidden');
-        lbImg.src = '';
+      function hideImage() {
+        if (!overlay) return;
+        overlay.style.display = 'none';
+        if (targetImg) targetImg.src = '';
       }
 
-      zoomImages.forEach((img, idx) => {
-        img.addEventListener('click', function () {
-          openLightbox(idx);
+      zoomImages.forEach((img, index) => {
+        img.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          showImage(index);
         });
       });
 
-      if (lbClose) lbClose.addEventListener('click', closeLightbox);
-      if (lbPrev) lbPrev.addEventListener('click', function () { openLightbox(currentIndex - 1); });
-      if (lbNext) lbNext.addEventListener('click', function () { openLightbox(currentIndex + 1); });
+      if (closeBtn) closeBtn.addEventListener('click', hideImage);
+      if (prevBtn) prevBtn.addEventListener('click', function (e) { e.stopPropagation(); showImage(currentIndex - 1); });
+      if (nextBtn) nextBtn.addEventListener('click', function (e) { e.stopPropagation(); showImage(currentIndex + 1); });
 
-      if (lightbox) {
-        lightbox.addEventListener('click', function (e) {
-          if (e.target === lightbox) closeLightbox();
+      if (overlay) {
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay) hideImage();
         });
       }
 
       document.addEventListener('keydown', function (e) {
-        if (lightbox.classList.contains('hidden')) return;
-        if (e.key === 'Escape') closeLightbox();
-        if (e.key === 'ArrowLeft') openLightbox(currentIndex - 1);
-        if (e.key === 'ArrowRight') openLightbox(currentIndex + 1);
+        if (!overlay || overlay.style.display !== 'flex') return;
+        if (e.key === 'Escape') hideImage();
+        if (e.key === 'ArrowLeft') showImage(currentIndex - 1);
+        if (e.key === 'ArrowRight') showImage(currentIndex + 1);
       });
 
       // Dil Değiştirici (TR / EN)
